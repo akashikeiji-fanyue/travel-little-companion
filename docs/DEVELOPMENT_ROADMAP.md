@@ -25,7 +25,7 @@
 
 ## 进行中：部署
 
-- [x] fly.io 的部署文件与步骤（`Dockerfile`、`fly.toml`、`docs/DEPLOY_FLY.md`），存档放在持久磁盘上
+- [x] fly.io 的部署文件与步骤（`Dockerfile`、`fly.example.toml`、`docs/DEPLOY_FLY.md`），存档放在持久磁盘上
 - [x] `export_save` / `import_save`：备份与搬家
 - [ ] 实际部署一次并验证
 
