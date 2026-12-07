@@ -1,0 +1,109 @@
+"""存档读写。文件是小鸟的家，所以这里宁可报错，也不悄悄覆盖。"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from pathlib import Path
+
+SCHEMA_VERSION = "0.2.0"
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class GameError(Exception):
+    """规则不允许、或存档有问题时抛出。code 给程序看，message 给人和 LLM 看。"""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def default_save_path() -> Path:
+    env = os.environ.get("LITTLE_COMPANION_SAVE")
+    return Path(env) if env else ROOT / "save" / "pet_state.json"
+
+
+def new_state() -> dict:
+    """一份还没被领养的空白存档。"""
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "pet": {
+            "pet_id": None,
+            "name": None,
+            "species": "travel_bird",
+            "appearance": None,
+            "personality": [],
+            "adopted": False,
+        },
+        "stats": {"satiety": 0, "affection": 0},
+        "state": {
+            "mood": "calm",
+            "location": "home",
+            "current_trip": None,
+            "wants_to_travel": False,
+            "wanderlust_at": None,
+            "care_clock_hours": 0,
+        },
+        "timestamps": {
+            "created_at": None,
+            "last_simulated_at": None,
+            "last_care_at": None,
+            "last_pet_at": None,
+            "last_returned_at": None,
+        },
+        "travel_history": [],
+        "mailbox": [],
+        "event_log": [],
+    }
+
+
+def load_json(path: Path) -> dict:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load_state(path: Path) -> dict:
+    if not path.exists():
+        return new_state()
+    try:
+        state = load_json(path)
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise GameError(
+            "corrupt_save",
+            f"存档 {path} 不是有效的 JSON（{e}）。没有做任何改动，请先手动检查或从备份恢复。",
+        )
+    version = state.get("schema_version") if isinstance(state, dict) else None
+    if version != SCHEMA_VERSION:
+        raise GameError(
+            "unknown_schema",
+            f"存档版本是 {version!r}，这个程序只认识 {SCHEMA_VERSION}。没有做任何改动，请先备份存档。",
+        )
+    return state
+
+
+def save_state(path: Path, state: dict) -> None:
+    """先写到临时文件，再整体替换。写到一半断电也不会弄坏原来的存档。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(state, ensure_ascii=False, indent=2) + "\n"
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".pet_state.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def load_world() -> dict:
+    """平衡参数、目的地、旅行事件。"""
+    return {
+        "cfg": load_json(ROOT / "config" / "balance.json"),
+        "destinations": load_json(ROOT / "data" / "destinations.json")["destinations"],
+        "trip_events": load_json(ROOT / "data" / "trip_events.json"),
+    }

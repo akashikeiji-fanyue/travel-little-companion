@@ -1,0 +1,32 @@
+{
+  "dataset_version": "0.2",
+  "notice": "种子数据，不是完整的世界地点库。range=near 是短途会去的地方（家附近的海域与海岸），range=far 是长途会去的地方。",
+  "destinations": [
+    {"destination_id": "PN-ADM", "country": "Pitcairn Islands", "country_zh": "皮特凯恩群岛", "city": "Adamstown", "city_zh": "亚当斯敦", "tags": ["island", "remote"], "range": "near"},
+    {"destination_id": "PF-RKT", "country": "French Polynesia", "country_zh": "法属波利尼西亚", "city": "Rikitea", "city_zh": "里基特阿", "tags": ["island", "lagoon"], "range": "near"},
+    {"destination_id": "PF-PPT", "country": "French Polynesia", "country_zh": "法属波利尼西亚", "city": "Papeete", "city_zh": "帕皮提", "tags": ["island", "market"], "range": "near"},
+    {"destination_id": "CK-AVA", "country": "Cook Islands", "country_zh": "库克群岛", "city": "Avarua", "city_zh": "阿瓦鲁阿", "tags": ["island", "coast"], "range": "near"},
+    {"destination_id": "CL-JFN", "country": "Chile", "country_zh": "智利", "city": "Robinson Crusoe Island", "city_zh": "鲁滨逊·克鲁索岛", "tags": ["island", "nature"], "range": "near"},
+    {"destination_id": "CL-VAP", "country": "Chile", "country_zh": "智利", "city": "Valparaíso", "city_zh": "瓦尔帕莱索", "tags": ["coast", "art"], "range": "near"},
+    {"destination_id": "EC-GPS", "country": "Ecuador", "country_zh": "厄瓜多尔", "city": "Puerto Ayora", "city_zh": "阿约拉港", "tags": ["island", "nature"], "range": "near"},
+    {"destination_id": "PE-LIM", "country": "Peru", "country_zh": "秘鲁", "city": "Lima", "city_zh": "利马", "tags": ["city", "coast", "food"], "range": "near"},
+    {"destination_id": "JP-TYO", "country": "Japan", "country_zh": "日本", "city": "Tokyo", "city_zh": "东京", "tags": ["city", "culture"], "range": "far"},
+    {"destination_id": "JP-KYO", "country": "Japan", "country_zh": "日本", "city": "Kyoto", "city_zh": "京都", "tags": ["historic", "temples"], "range": "far"},
+    {"destination_id": "JP-SPK", "country": "Japan", "country_zh": "日本", "city": "Sapporo", "city_zh": "札幌", "tags": ["city", "snow"], "range": "far"},
+    {"destination_id": "KR-SEL", "country": "South Korea", "country_zh": "韩国", "city": "Seoul", "city_zh": "首尔", "tags": ["city", "culture"], "range": "far"},
+    {"destination_id": "TW-TPE", "country": "Taiwan", "country_zh": "中国台湾", "city": "Taipei", "city_zh": "台北", "tags": ["city", "food"], "range": "far"},
+    {"destination_id": "TH-BKK", "country": "Thailand", "country_zh": "泰国", "city": "Bangkok", "city_zh": "曼谷", "tags": ["city", "food"], "range": "far"},
+    {"destination_id": "SG-SIN", "country": "Singapore", "country_zh": "新加坡", "city": "Singapore", "city_zh": "新加坡", "tags": ["city", "garden"], "range": "far"},
+    {"destination_id": "VN-HAN", "country": "Vietnam", "country_zh": "越南", "city": "Hanoi", "city_zh": "河内", "tags": ["city", "historic"], "range": "far"},
+    {"destination_id": "FR-PAR", "country": "France", "country_zh": "法国", "city": "Paris", "city_zh": "巴黎", "tags": ["city", "art"], "range": "far"},
+    {"destination_id": "IT-ROM", "country": "Italy", "country_zh": "意大利", "city": "Rome", "city_zh": "罗马", "tags": ["historic", "architecture"], "range": "far"},
+    {"destination_id": "GB-EDI", "country": "United Kingdom", "country_zh": "英国", "city": "Edinburgh", "city_zh": "爱丁堡", "tags": ["historic", "coast"], "range": "far"},
+    {"destination_id": "MA-MRK", "country": "Morocco", "country_zh": "摩洛哥", "city": "Marrakesh", "city_zh": "马拉喀什", "tags": ["historic", "market"], "range": "far"},
+    {"destination_id": "KE-NBO", "country": "Kenya", "country_zh": "肯尼亚", "city": "Nairobi", "city_zh": "内罗毕", "tags": ["city", "nature"], "range": "far"},
+    {"destination_id": "CA-YVR", "country": "Canada", "country_zh": "加拿大", "city": "Vancouver", "city_zh": "温哥华", "tags": ["city", "coast", "nature"], "range": "far"},
+    {"destination_id": "US-NYC", "country": "United States", "country_zh": "美国", "city": "New York", "city_zh": "纽约", "tags": ["city", "art"], "range": "far"},
+    {"destination_id": "AR-BUE", "country": "Argentina", "country_zh": "阿根廷", "city": "Buenos Aires", "city_zh": "布宜诺斯艾利斯", "tags": ["city", "culture"], "range": "far"},
+    {"destination_id": "NZ-AKL", "country": "New Zealand", "country_zh": "新西兰", "city": "Auckland", "city_zh": "奥克兰", "tags": ["city", "coast"], "range": "far"},
+    {"destination_id": "IS-REY", "country": "Iceland", "country_zh": "冰岛", "city": "Reykjavik", "city_zh": "雷克雅未克", "tags": ["city", "nature"], "range": "far"}
+  ]
+}

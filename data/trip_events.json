@@ -1,0 +1,35 @@
+{
+  "dataset_version": "0.1",
+  "notice": "旅行结束时，程序从这里各抽一项作为“事实”。信和日记的正文由读到这些事实的 LLM 来写。",
+  "events": [
+    {"id": "met_animal", "zh": "遇见了一只当地的小动物，一起待了一会儿"},
+    {"id": "found_view", "zh": "找到一个能看得很远的高处"},
+    {"id": "got_lost", "zh": "迷了一小段路，绕到了没打算去的地方"},
+    {"id": "shared_food", "zh": "有人分了它一点吃的"},
+    {"id": "sheltered", "zh": "在屋檐或树下躲了一阵"},
+    {"id": "followed_sound", "zh": "被一种声音吸引，跟着飞了过去"},
+    {"id": "market", "zh": "在热闹的集市上空盘旋了很久"},
+    {"id": "water_edge", "zh": "在水边停了很久"},
+    {"id": "old_thing", "zh": "落在一件很老很老的东西上歇脚"},
+    {"id": "other_birds", "zh": "混进了一群别的鸟里"},
+    {"id": "window", "zh": "隔着一扇窗看了里面的人很久"},
+    {"id": "picked_up", "zh": "叼起了一样小东西，后来又放下了"},
+    {"id": "quiet_hour", "zh": "什么也没发生，只是安静地过了一段时间"},
+    {"id": "night_lights", "zh": "天黑以后看见了很多灯"}
+  ],
+  "weather": [
+    {"id": "clear", "zh": "晴"},
+    {"id": "cloudy", "zh": "多云"},
+    {"id": "drizzle", "zh": "小雨"},
+    {"id": "windy", "zh": "风很大"},
+    {"id": "fog", "zh": "有雾"},
+    {"id": "after_rain", "zh": "雨刚停"},
+    {"id": "snow", "zh": "下雪", "only_tags": ["snow", "nature", "coast", "historic"]}
+  ],
+  "moments": [
+    {"id": "dawn", "zh": "清晨"},
+    {"id": "noon", "zh": "正午"},
+    {"id": "dusk", "zh": "傍晚"},
+    {"id": "night", "zh": "夜里"}
+  ]
+}

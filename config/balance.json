@@ -1,0 +1,39 @@
+{
+  "_说明": "所有平衡参数都在这里。改数字不需要改代码。",
+
+  "initial_satiety": 80,
+  "initial_affection": 50,
+
+  "home_satiety_decay_per_24h": 4,
+  "self_forage_threshold": 15,
+  "self_forage_restore_to": 35,
+
+  "feed_satiety_gain": 25,
+  "pet_affection_gain": 2,
+  "pet_cooldown_minutes": 60,
+
+  "affection_grace_period_hours": 48,
+  "affection_decay_per_24h_after_grace": 1,
+
+  "short_trip_hours": [8, 12],
+  "long_trip_hours": [24, 72],
+  "short_trip_satiety_cost": 15,
+  "long_trip_satiety_cost": 30,
+  "trip_satiety_reserve": 25,
+
+  "rest_at_home_hours": [6, 24],
+  "after_feed_departure_hours": [0.5, 3],
+  "auto_long_trip_probability": 0.3,
+
+  "revisit_weight_factor": 2,
+
+  "souvenir_weights": {
+    "postcard": 45,
+    "letter": 20,
+    "photo_note": 15,
+    "souvenir_note": 10,
+    "travel_diary": 10
+  },
+
+  "event_log_max": 50
+}
