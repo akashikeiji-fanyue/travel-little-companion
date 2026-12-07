@@ -11,7 +11,7 @@
 环境变量：
     LITTLE_COMPANION_SAVE           存档路径（和命令行版相同）
     LITTLE_COMPANION_MCP_PATH       网址里的路径，默认 /mcp。放到公网时请换成一串别人猜不到的字符，
-                                    例如 /tottori-3f9a...，它就是钥匙。
+                                    例如 /bird-3f9a...，它就是钥匙。
     LITTLE_COMPANION_ALLOWED_HOSTS  放到公网时填你的域名，多个用逗号隔开，例如 bird.example.com
                                     （在 fly.io 上会自动加上 <应用名>.fly.dev，不用填）
 """
