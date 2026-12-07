@@ -72,6 +72,7 @@ def _play(*argv: str) -> dict:
         with _session():
             result = run(build_parser().parse_args(list(argv)))
         result.pop("saved_to", None)
+        result["storage"] = _store.where if _store else "local file"
         return result
     except (GameError, OSError) as e:
         return _failed(e)

@@ -33,6 +33,8 @@ class FakeGitHub(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Bearer good-token":
             return self._send(401, {})
         path = self.path.split("?")[0]
+        if path == "/repos/me/memory":
+            return self._send(200, {})
         if path not in self.files:
             return self._send(404, {})
         text = self.files[path]
@@ -98,6 +100,12 @@ class GitHubStoreTests(unittest.TestCase):
             s.push()
         self.assertEqual(cm.exception.code, "save_conflict")
         self.assertEqual(FakeGitHub.files[self.KEY], "别人抢先写的")
+
+    def test_wrong_repo_is_an_error_not_an_empty_nest(self):
+        s = github_store.GitHubStore("me/typo", "tottori/pet_state.json", "good-token", api=self.api)
+        with self.assertRaises(GameError) as cm:
+            s.pull()
+        self.assertEqual(cm.exception.code, "storage_error")
 
     def test_bad_token_is_an_error_not_an_empty_nest(self):
         FakeGitHub.files[self.KEY] = "v1"

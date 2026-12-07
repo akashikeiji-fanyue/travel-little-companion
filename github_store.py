@@ -27,14 +27,16 @@ from little_companion.storage import GameError
 class GitHubStore:
     def __init__(self, repo: str, path: str, token: str, branch: str | None = None,
                  api: str = "https://api.github.com", commit_message: str = "little companion"):
-        self.url = f"{api.rstrip('/')}/repos/{repo}/contents/{urllib.parse.quote(path.strip('/'))}"
+        self.repo_url = f"{api.rstrip('/')}/repos/{repo}"
+        self.url = f"{self.repo_url}/contents/{urllib.parse.quote(path.strip('/'))}"
+        self.where = f"github:{repo}/{path.strip('/')}"
         self.token, self.branch, self.commit_message = token, branch, commit_message
         self.local = Path(tempfile.mkdtemp(prefix="little-companion-")) / "pet_state.json"
         self._sha: str | None = None
         self._text: str | None = None
 
-    def _request(self, method: str, body: dict | None = None) -> tuple[int, dict]:
-        url = self.url + (f"?ref={urllib.parse.quote(self.branch)}" if self.branch and method == "GET" else "")
+    def _request(self, method: str, body: dict | None = None, url: str | None = None) -> tuple[int, dict]:
+        url = url or self.url + (f"?ref={urllib.parse.quote(self.branch)}" if self.branch and method == "GET" else "")
         req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body else None, headers={
             "Authorization": f"Bearer {self.token}",
             "Accept": "application/vnd.github+json",
@@ -54,6 +56,11 @@ class GitHubStore:
         """取最新存档放到本机临时文件。仓库里还没有存档时，本机也没有。"""
         status, data = self._request("GET")
         if status == 404:
+            # GitHub 对“文件不存在”和“这个令牌看不到这个仓库”都回 404。必须分清，不然会把进不了门当成家里没鸟。
+            repo_status, _ = self._request("GET", url=self.repo_url)
+            if repo_status != 200:
+                raise GameError("storage_error", f"找不到存档所在的仓库，或者令牌没有它的权限（HTTP {repo_status}）。"
+                                                 "请检查仓库名和令牌。这次没有做任何改动。")
             self._sha = self._text = None
             self.local.unlink(missing_ok=True)
             return
