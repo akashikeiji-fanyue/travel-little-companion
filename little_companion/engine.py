@@ -116,10 +116,10 @@ def _complete_trip(state: dict, world: dict, rng, at: datetime) -> dict:
     count = visits.get(dest["destination_id"], 0) + 1
 
     te = world["trip_events"]
-    weather_pool = [w for w in te["weather"] if not w.get("only_tags") or set(w["only_tags"]) & set(dest["tags"])]
+    fits = lambda x: not x.get("only_tags") or set(x["only_tags"]) & set(dest["tags"])
     facts = {
-        "event": rng.choice(te["events"])["zh"],
-        "weather": rng.choice(weather_pool)["zh"],
+        "event": rng.choice([e for e in te["events"] if fits(e)])["zh"],
+        "weather": rng.choice([w for w in te["weather"] if fits(w)])["zh"],
         "moment": rng.choice(te["moments"])["zh"],
     }
     kinds = list(cfg["souvenir_weights"])

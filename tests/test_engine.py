@@ -171,6 +171,29 @@ class TripTests(Base):
             engine._complete_trip(self.state, self.world, self.rng, T0)
             self.assertEqual(ranges[self.state["travel_history"][-1]["destination_id"]], expect)
 
+    def test_events_and_weather_fit_the_place(self):
+        te = self.world["trip_events"]
+        by_zh = {x["zh"]: x for x in te["events"] + te["weather"]}
+        for _ in range(600):
+            self.state["state"]["current_trip"] = {"trip_id": "x", "trip_type": self.rng.choice(["short", "long"]),
+                                                   "started_by": "self", "started_at": "2026-12-07T00:00:00Z",
+                                                   "return_at": "2026-12-07T09:00:00Z"}
+            engine._complete_trip(self.state, self.world, self.rng, T0)
+            trip = self.state["travel_history"][-1]
+            for key in ("event", "weather"):
+                only = by_zh[trip["facts"][key]].get("only_tags")
+                self.assertTrue(not only or set(only) & set(trip["tags"]), (trip["place_zh"], trip["facts"][key]))
+
+    def test_data_is_well_formed(self):
+        ids = [d["destination_id"] for d in self.world["destinations"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for d in self.world["destinations"]:
+            self.assertIn(d["range"], ("near", "far"))
+            self.assertTrue(d["tags"] and d["city_zh"] and d["country_zh"])
+        te = self.world["trip_events"]
+        self.assertTrue(any("only_tags" not in e for e in te["events"]))
+        self.assertTrue(any("only_tags" not in w for w in te["weather"]))
+
     def test_revisits_are_rarer_but_possible(self):
         near = [d for d in self.world["destinations"] if d["range"] == "near"]
         favourite = near[0]["destination_id"]
