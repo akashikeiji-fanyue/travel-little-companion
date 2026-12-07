@@ -64,7 +64,7 @@ python -m little_companion adopt --name 啾 --appearance "灰蓝色，尾羽尖�
 
 ## 单文件版
 
-如果你的沙盒每次都是全新的，取一整个仓库很麻烦，可以只取根目录下的 `little_companion_onefile.py`。它一个文件就是整个游戏（规则、参数、目的地都在里面），只含 ASCII 字符，用法相同：
+如果你的沙盒每次都是全新的（比如说运行在Aru里面），取一整个仓库很麻烦，可以只取根目录下的 `little_companion_onefile.py`。它一个文件就是整个游戏（规则、参数、目的地都在里面），只含 ASCII 字符，用法相同：
 
 ```bash
 python little_companion_onefile.py --save pet_state.json status
