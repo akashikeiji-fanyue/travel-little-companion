@@ -6,4 +6,3 @@ __pycache__/
 *.bak
 *.tmp
 save/
-fly.toml

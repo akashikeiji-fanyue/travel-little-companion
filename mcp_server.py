@@ -13,7 +13,6 @@
     LITTLE_COMPANION_MCP_PATH       网址里的路径，默认 /mcp。放到公网时请换成一串别人猜不到的字符，
                                     例如 /bird-3f9a...，它就是钥匙。
     LITTLE_COMPANION_ALLOWED_HOSTS  放到公网时填你的域名，多个用逗号隔开，例如 bird.example.com
-                                    （在 fly.io 上会自动加上 <应用名>.fly.dev，不用填）
 """
 
 from __future__ import annotations
@@ -163,8 +162,6 @@ def main() -> None:
         server.run("stdio")
         return
     hosts = [h.strip() for h in os.environ.get("LITTLE_COMPANION_ALLOWED_HOSTS", "").split(",") if h.strip()]
-    if os.environ.get("FLY_APP_NAME"):  # 在 fly.io 上运行时，自动认自己的域名
-        hosts.append(f"{os.environ['FLY_APP_NAME']}.fly.dev")
     security = TransportSecuritySettings(allowed_hosts=hosts) if hosts else None
     server.run(
         "streamable-http",

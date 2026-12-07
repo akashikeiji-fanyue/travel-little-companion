@@ -23,11 +23,10 @@
 - [x] `mcp_server.py`：官方 Python SDK 2.x，stdio 与 streamable-http，工具与命令行一一对应
 - [x] 服务内一次只处理一个动作
 
-## 进行中：部署
+## 已完成：部署说明
 
-- [x] fly.io 的部署文件与步骤（`Dockerfile`、`fly.example.toml`、`docs/DEPLOY_FLY.md`），存档放在持久磁盘上
+- [x] 通用的云服务器部署说明（`docs/DEPLOY.md`）与 `Dockerfile`
 - [x] `export_save` / `import_save`：备份与搬家
-- [ ] 实际部署一次并验证
 
 ## 以后再说
 
