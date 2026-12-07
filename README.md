@@ -94,7 +94,7 @@ python mcp_server.py
 python mcp_server.py --http --host 0.0.0.0 --port 8000
 ```
 
-放到公网之前，请读 `mcp_server.py` 开头的说明：把 `LITTLE_COMPANION_MCP_PATH` 设成一串别人猜不到的字符（它就是钥匙），并把 `LITTLE_COMPANION_ALLOWED_HOSTS` 设成你的域名。
+想放到 fly.io 上，照着 [`docs/DEPLOY_FLY.md`](docs/DEPLOY_FLY.md) 做。放到别的公网环境之前，请读 `mcp_server.py` 开头的说明：把 `LITTLE_COMPANION_MCP_PATH` 设成一串别人猜不到的字符（它就是钥匙），并把 `LITTLE_COMPANION_ALLOWED_HOSTS` 设成你的域名。
 
 ## 存档
 

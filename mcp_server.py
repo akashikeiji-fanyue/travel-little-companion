@@ -13,11 +13,13 @@
     LITTLE_COMPANION_MCP_PATH       网址里的路径，默认 /mcp。放到公网时请换成一串别人猜不到的字符，
                                     例如 /tottori-3f9a...，它就是钥匙。
     LITTLE_COMPANION_ALLOWED_HOSTS  放到公网时填你的域名，多个用逗号隔开，例如 bird.example.com
+                                    （在 fly.io 上会自动加上 <应用名>.fly.dev，不用填）
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import threading
 from pathlib import Path
@@ -26,7 +28,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from little_companion.__main__ import build_parser, run
-from little_companion.storage import GameError
+from little_companion.storage import GameError, SCHEMA_VERSION, default_save_path, load_state, save_state
 
 ROOT = Path(__file__).resolve().parent
 _lock = threading.Lock()  # 这个服务是存档唯一的写入者，一次只做一件事
@@ -119,6 +121,38 @@ def travel_history() -> dict:
     return _play("history")
 
 
+@server.tool()
+def export_save() -> dict:
+    """取出完整的存档，用来备份或搬家。只是读，不结算时间，也不改任何东西。"""
+    with _lock:
+        try:
+            return {"ok": True, "save": load_state(default_save_path())}
+        except GameError as e:
+            return {"ok": False, "error": e.code, "message": e.message}
+
+
+@server.tool()
+def import_save(save_json: str) -> dict:
+    """把一只已经领养的小鸟搬进来。save_json 是完整存档的 JSON 文本。只有这里还没有小鸟时才能用，不会覆盖已有的小鸟。"""
+    with _lock:
+        try:
+            if load_state(default_save_path())["pet"]["adopted"]:
+                return {"ok": False, "error": "already_adopted", "message": "这里已经住着一只小鸟了，不能覆盖它。", "saved": False}
+            incoming = json.loads(save_json)
+            if not isinstance(incoming, dict) or incoming.get("schema_version") != SCHEMA_VERSION:
+                return {"ok": False, "error": "unknown_schema", "message": f"存档版本必须是 {SCHEMA_VERSION}。", "saved": False}
+            if not incoming.get("pet", {}).get("adopted"):
+                return {"ok": False, "error": "not_adopted", "message": "这份存档里没有已领养的小鸟。", "saved": False}
+            save_state(default_save_path(), incoming)
+        except json.JSONDecodeError as e:
+            return {"ok": False, "error": "corrupt_save", "message": f"不是有效的 JSON：{e}", "saved": False}
+        except GameError as e:
+            return {"ok": False, "error": e.code, "message": e.message, "saved": False}
+        except OSError as e:
+            return {"ok": False, "error": "io_error", "message": f"读写存档失败：{e}", "saved": False}
+    return {"ok": True, "message": f"{incoming['pet']['name']}搬进来了。", **_play("status")}
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="旅行小鸟 MCP 服务")
     p.add_argument("--http", action="store_true", help="用 streamable-http（默认是 stdio）")
@@ -129,6 +163,8 @@ def main() -> None:
         server.run("stdio")
         return
     hosts = [h.strip() for h in os.environ.get("LITTLE_COMPANION_ALLOWED_HOSTS", "").split(",") if h.strip()]
+    if os.environ.get("FLY_APP_NAME"):  # 在 fly.io 上运行时，自动认自己的域名
+        hosts.append(f"{os.environ['FLY_APP_NAME']}.fly.dev")
     security = TransportSecuritySettings(allowed_hosts=hosts) if hosts else None
     server.run(
         "streamable-http",
