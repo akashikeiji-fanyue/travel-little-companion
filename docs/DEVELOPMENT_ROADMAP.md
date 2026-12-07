@@ -27,6 +27,7 @@
 
 - [x] 通用的云服务器部署说明（`docs/DEPLOY.md`）与 `Dockerfile`
 - [x] `export_save` / `import_save`：备份与搬家
+- [x] 没有持久磁盘时把存档放进 GitHub 仓库（`github_store.py`）
 
 ## 以后再说
 

@@ -12,6 +12,7 @@
     LITTLE_COMPANION_SAVE           存档路径（和命令行版相同）
     LITTLE_COMPANION_MCP_PATH       网址里的路径，默认 /mcp。放到公网时请换成一串别人猜不到的字符，
                                     例如 /bird-3f9a...，它就是钥匙。
+    LITTLE_COMPANION_GITHUB_REPO    没有持久磁盘时，把存档放进一个 GitHub 仓库。详见 github_store.py 开头。
     LITTLE_COMPANION_ALLOWED_HOSTS  放到公网时填你的域名，多个用逗号隔开，例如 bird.example.com
 """
 
@@ -21,6 +22,7 @@ import argparse
 import json
 import os
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
@@ -29,8 +31,30 @@ from mcp.server.transport_security import TransportSecuritySettings
 from little_companion.__main__ import build_parser, run
 from little_companion.storage import GameError, SCHEMA_VERSION, default_save_path, load_state, save_state
 
+import github_store
+
 ROOT = Path(__file__).resolve().parent
 _lock = threading.Lock()  # 这个服务是存档唯一的写入者，一次只做一件事
+_store = github_store.from_env()  # 没设置就是 None：存档放在本机文件里
+if _store:
+    os.environ["LITTLE_COMPANION_SAVE"] = str(_store.local)
+
+
+@contextmanager
+def _session():
+    """一次只做一件事。存档在 GitHub 上时：做之前取最新的，做完有变化就写回。写回失败会让整个动作报错。"""
+    with _lock:
+        if _store:
+            _store.pull()
+        yield
+        if _store:
+            _store.push()
+
+
+def _failed(e: Exception) -> dict:
+    if isinstance(e, GameError):
+        return {"ok": False, "error": e.code, "message": e.message, "saved": False}
+    return {"ok": False, "error": "io_error", "message": f"读写存档失败：{e}", "saved": False}
 
 server = MCPServer(
     "little-companion",
@@ -44,13 +68,13 @@ server = MCPServer(
 
 
 def _play(*argv: str) -> dict:
-    with _lock:
-        try:
-            return run(build_parser().parse_args(list(argv)))
-        except GameError as e:
-            return {"ok": False, "error": e.code, "message": e.message, "saved": False}
-        except OSError as e:
-            return {"ok": False, "error": "io_error", "message": f"读写存档失败：{e}", "saved": False}
+    try:
+        with _session():
+            result = run(build_parser().parse_args(list(argv)))
+        result.pop("saved_to", None)
+        return result
+    except (GameError, OSError) as e:
+        return _failed(e)
 
 
 @server.tool()
@@ -123,32 +147,31 @@ def travel_history() -> dict:
 @server.tool()
 def export_save() -> dict:
     """取出完整的存档，用来备份或搬家。只是读，不结算时间，也不改任何东西。"""
-    with _lock:
-        try:
+    try:
+        with _session():
             return {"ok": True, "save": load_state(default_save_path())}
-        except GameError as e:
-            return {"ok": False, "error": e.code, "message": e.message}
+    except (GameError, OSError) as e:
+        return _failed(e)
 
 
 @server.tool()
 def import_save(save_json: str) -> dict:
     """把一只已经领养的小鸟搬进来。save_json 是完整存档的 JSON 文本。只有这里还没有小鸟时才能用，不会覆盖已有的小鸟。"""
-    with _lock:
-        try:
+    try:
+        incoming = json.loads(save_json)
+    except json.JSONDecodeError as e:
+        return {"ok": False, "error": "corrupt_save", "message": f"不是有效的 JSON：{e}", "saved": False}
+    if not isinstance(incoming, dict) or incoming.get("schema_version") != SCHEMA_VERSION:
+        return {"ok": False, "error": "unknown_schema", "message": f"存档版本必须是 {SCHEMA_VERSION}。", "saved": False}
+    if not (incoming.get("pet") or {}).get("adopted"):
+        return {"ok": False, "error": "not_adopted", "message": "这份存档里没有已领养的小鸟。", "saved": False}
+    try:
+        with _session():
             if load_state(default_save_path())["pet"]["adopted"]:
                 return {"ok": False, "error": "already_adopted", "message": "这里已经住着一只小鸟了，不能覆盖它。", "saved": False}
-            incoming = json.loads(save_json)
-            if not isinstance(incoming, dict) or incoming.get("schema_version") != SCHEMA_VERSION:
-                return {"ok": False, "error": "unknown_schema", "message": f"存档版本必须是 {SCHEMA_VERSION}。", "saved": False}
-            if not incoming.get("pet", {}).get("adopted"):
-                return {"ok": False, "error": "not_adopted", "message": "这份存档里没有已领养的小鸟。", "saved": False}
             save_state(default_save_path(), incoming)
-        except json.JSONDecodeError as e:
-            return {"ok": False, "error": "corrupt_save", "message": f"不是有效的 JSON：{e}", "saved": False}
-        except GameError as e:
-            return {"ok": False, "error": e.code, "message": e.message, "saved": False}
-        except OSError as e:
-            return {"ok": False, "error": "io_error", "message": f"读写存档失败：{e}", "saved": False}
+    except (GameError, OSError) as e:
+        return _failed(e)
     return {"ok": True, "message": f"{incoming['pet']['name']}搬进来了。", **_play("status")}
 
 

@@ -22,6 +22,16 @@ LITTLE_COMPANION_SAVE=/data/pet_state.json
 
 仓库里的 `Dockerfile` 默认就是这个路径，所以只要把持久磁盘挂在 `/data` 就行。
 
+**如果你的平台没有持久磁盘**，可以改成把存档放进一个你自己的私人 GitHub 仓库。服务每次动作前取最新的存档，做完有变化就提交回去，所以平台怎么重启都不会丢。需要设置这几个环境变量（令牌请用平台的密钥功能设置）：
+
+```
+LITTLE_COMPANION_GITHUB_REPO=你的用户名/你的私人仓库
+LITTLE_COMPANION_GITHUB_PATH=pet_state.json
+LITTLE_COMPANION_GITHUB_TOKEN=一个令牌
+```
+
+令牌在 GitHub 的 Settings → Developer settings → Personal access tokens → Fine-grained tokens 里生成：只选那一个仓库，权限只给 Contents 的 Read and write。用了这种方式就不需要设置 `LITTLE_COMPANION_SAVE` 了。
+
 ### 2. 只运行一份
 
 小鸟只有一个家。请确保平台只开一台机器、一个进程。有些平台默认会开两台做备份，要关掉。
