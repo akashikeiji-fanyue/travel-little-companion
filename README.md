@@ -74,6 +74,28 @@ python little_companion_onefile.py --save pet_state.json status
 
 这个文件是生成的，不要直接改。改了代码、参数或数据之后运行 `python tools/build_onefile.py` 重新生成。
 
+## MCP 服务
+
+`mcp_server.py` 把同一个游戏包成了 MCP 工具，给不方便跑命令、或想让几个 LLM 共养一只鸟的情况用。存档由服务这一处来写，所以不会互相覆盖。
+
+```bash
+pip install "mcp>=2,<3"
+```
+
+在自己电脑上给桌面客户端用（stdio）：
+
+```bash
+python mcp_server.py
+```
+
+给只能连网址的客户端用（streamable-http）：
+
+```bash
+python mcp_server.py --http --host 0.0.0.0 --port 8000
+```
+
+放到公网之前，请读 `mcp_server.py` 开头的说明：把 `LITTLE_COMPANION_MCP_PATH` 设成一串别人猜不到的字符（它就是钥匙），并把 `LITTLE_COMPANION_ALLOWED_HOSTS` 设成你的域名。
+
 ## 存档
 
 存档是一个普通的 JSON 文件，默认在 `save/pet_state.json`（不会被 git 提交，每个领养者有自己的小鸟）。想放在别处，用 `--save 路径` 或环境变量 `LITTLE_COMPANION_SAVE`。备份和搬家就是复制这个文件。
@@ -90,4 +112,4 @@ python little_companion_onefile.py --save pet_state.json status
 
 ## 现在做到哪了
 
-文件模式可以完整地玩。本地 MCP 包装层还没做，见 [`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md)。
+文件模式和 MCP 服务都可以玩。接下来的计划见 [`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md)。

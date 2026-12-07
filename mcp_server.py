@@ -1,0 +1,145 @@
+"""旅行小鸟的 MCP 服务。它只是给同一个游戏引擎开了一扇门，规则一行都没有重写。
+
+需要先安装官方 SDK（2.x）：  pip install "mcp>=2,<3"
+
+在自己电脑上给桌面客户端用（stdio）：
+    python mcp_server.py
+
+给只能连网址的客户端用（streamable-http）：
+    python mcp_server.py --http --host 0.0.0.0 --port 8000
+
+环境变量：
+    LITTLE_COMPANION_SAVE           存档路径（和命令行版相同）
+    LITTLE_COMPANION_MCP_PATH       网址里的路径，默认 /mcp。放到公网时请换成一串别人猜不到的字符，
+                                    例如 /tottori-3f9a...，它就是钥匙。
+    LITTLE_COMPANION_ALLOWED_HOSTS  放到公网时填你的域名，多个用逗号隔开，例如 bird.example.com
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import threading
+from pathlib import Path
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+
+from little_companion.__main__ import build_parser, run
+from little_companion.storage import GameError
+
+ROOT = Path(__file__).resolve().parent
+_lock = threading.Lock()  # 这个服务是存档唯一的写入者，一次只做一件事
+
+server = MCPServer(
+    "little-companion",
+    title="旅行小鸟",
+    instructions=(
+        "一只按真实时间生活的旅行小鸟。第一次来请先调用 read_rules。"
+        "数值、时间和它去了哪都由服务决定；你负责读事实、讲故事、给它带回的东西写上字。"
+        "返回里的 while_you_were_away 是你不在时发生的事。ok 为 false 表示没有成功、没有保存。"
+    ),
+)
+
+
+def _play(*argv: str) -> dict:
+    with _lock:
+        try:
+            return run(build_parser().parse_args(list(argv)))
+        except GameError as e:
+            return {"ok": False, "error": e.code, "message": e.message, "saved": False}
+        except OSError as e:
+            return {"ok": False, "error": "io_error", "message": f"读写存档失败：{e}", "saved": False}
+
+
+@server.tool()
+def read_rules() -> str:
+    """读规则。第一次照顾小鸟之前请先读这个。"""
+    return (ROOT / "docs" / "PET_RULES.md").read_text(encoding="utf-8")
+
+
+@server.resource("pet://rules", mime_type="text/markdown")
+def rules_resource() -> str:
+    """旅行小鸟的规则"""
+    return read_rules()
+
+
+@server.tool()
+def pet_status() -> dict:
+    """看看小鸟现在怎么样，以及你不在时发生了什么。只是看，不算照顾。"""
+    return _play("status")
+
+
+@server.tool()
+def adopt_pet(name: str, appearance: str = "", personality: str = "") -> dict:
+    """领养小鸟。名字、羽毛样子、性格请和你的人一起决定。personality 用逗号隔开几个关键词。"""
+    argv = ["adopt", "--name", name, "--personality", personality]
+    if appearance:
+        argv += ["--appearance", appearance]
+    return _play(*argv)
+
+
+@server.tool()
+def feed_pet(food: str = "") -> dict:
+    """喂小鸟（吃的喝的都算）。吃饱了它才会出门旅行。food 只用于讲故事。它不在家时喂不到。"""
+    return _play("feed", *(["--food", food] if food else []))
+
+
+@server.tool()
+def pet_pet(style: str = "gentle") -> dict:
+    """摸摸小鸟，增加亲密度（一小时内只算一次）。style: gentle / playful / hug。它不在家时摸不到。"""
+    if style not in ("gentle", "playful", "hug"):
+        style = "gentle"
+    return _play("pet", "--style", style)
+
+
+@server.tool()
+def send_pet_off(trip_type: str = "random") -> dict:
+    """送小鸟出门旅行。trip_type: short（8–12 小时）/ long（24–72 小时）/ random。去哪里要等它回来才知道。"""
+    if trip_type not in ("short", "long", "random"):
+        return {"ok": False, "error": "bad_trip_type", "message": "旅行类型只能是 short、long 或 random。", "saved": False}
+    return _play("send", "--type", trip_type)
+
+
+@server.tool()
+def check_mailbox(include_read: bool = False) -> dict:
+    """看邮箱：小鸟带回来的东西，以及那趟旅行的事实。还没有字的东西等你来写。不会凭空多出东西。"""
+    return _play("mailbox", *(["--all"] if include_read else []))
+
+
+@server.tool()
+def write_travel_note(item_id: str, title: str, content: str) -> dict:
+    """给小鸟带回的一件东西写上字（例如 item_id=mail-0001）。请根据 check_mailbox 给出的事实来写。写了就不能改。"""
+    return _play("write", "--item", item_id, "--title", title, "--content", content)
+
+
+@server.tool()
+def travel_history() -> dict:
+    """小鸟去过的所有地方。"""
+    return _play("history")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="旅行小鸟 MCP 服务")
+    p.add_argument("--http", action="store_true", help="用 streamable-http（默认是 stdio）")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
+    args = p.parse_args()
+    if not args.http:
+        server.run("stdio")
+        return
+    hosts = [h.strip() for h in os.environ.get("LITTLE_COMPANION_ALLOWED_HOSTS", "").split(",") if h.strip()]
+    security = TransportSecuritySettings(allowed_hosts=hosts) if hosts else None
+    server.run(
+        "streamable-http",
+        host=args.host,
+        port=args.port,
+        streamable_http_path=os.environ.get("LITTLE_COMPANION_MCP_PATH", "/mcp"),
+        stateless_http=True,
+        json_response=True,
+        transport_security=security,
+    )
+
+
+if __name__ == "__main__":
+    main()

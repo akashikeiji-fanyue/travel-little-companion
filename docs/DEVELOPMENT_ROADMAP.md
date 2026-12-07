@@ -17,11 +17,16 @@
 - [ ] 用几种不同的 LLM 实际玩几天，看规则文档有没有被读错的地方
 - [ ] 根据实际游玩调整 `config/balance.json`
 
-## 之后：本地 MCP
+## 已完成：MCP 服务
 
-- [ ] 用官方 MCP Python SDK 把同一个引擎包成 `stdio` 服务（实现前先查当前文档）
-- [ ] Resources：规则、状态；Tools：与命令行一一对应
-- [ ] 文件锁或版本校验，防止两个写入者同时改一个存档
+- [x] 单文件版 `little_companion_onefile.py`，给每次都是全新沙盒的 LLM
+- [x] `mcp_server.py`：官方 Python SDK 2.x，stdio 与 streamable-http，工具与命令行一一对应
+- [x] 服务内一次只处理一个动作
+
+## 之后：部署
+
+- [ ] 选一个放 MCP 服务的地方
+- [ ] 如果那个地方的磁盘不持久：让服务把存档读写到一个 GitHub 仓库里
 
 ## 以后再说
 
