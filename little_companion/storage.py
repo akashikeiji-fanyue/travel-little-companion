@@ -100,10 +100,20 @@ def save_state(path: Path, state: dict) -> None:
         raise
 
 
+# 单文件版（little_companion_onefile.py）会把数据文件的内容塞进这里，这样它不需要旁边有别的文件。
+EMBEDDED_DATA: dict | None = None
+
+
+def _read_data(rel: str) -> dict:
+    if EMBEDDED_DATA is not None:
+        return json.loads(EMBEDDED_DATA[rel])
+    return load_json(ROOT / rel)
+
+
 def load_world() -> dict:
     """平衡参数、目的地、旅行事件。"""
     return {
-        "cfg": load_json(ROOT / "config" / "balance.json"),
-        "destinations": load_json(ROOT / "data" / "destinations.json")["destinations"],
-        "trip_events": load_json(ROOT / "data" / "trip_events.json"),
+        "cfg": _read_data("config/balance.json"),
+        "destinations": _read_data("data/destinations.json")["destinations"],
+        "trip_events": _read_data("data/trip_events.json"),
     }

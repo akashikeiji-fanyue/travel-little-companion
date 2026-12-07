@@ -239,5 +239,29 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(cm.exception.code, "unknown_schema")
 
 
+class OneFileTests(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_onefile_is_up_to_date(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("build_onefile", self.ROOT / "tools" / "build_onefile.py")
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        committed = (self.ROOT / "little_companion_onefile.py").read_text(encoding="ascii")
+        self.assertEqual(committed, builder.build(), "单文件版过期了，请运行 python tools/build_onefile.py")
+
+    def test_onefile_runs_alone(self):
+        import shutil
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(self.ROOT / "little_companion_onefile.py", d)
+            run = lambda *a: json.loads(subprocess.run(
+                [sys.executable, "little_companion_onefile.py", "--save", "s.json", "--now", "2026-12-07T00:00:00Z", *a],
+                cwd=d, capture_output=True, text=True).stdout)
+            self.assertEqual(run("adopt", "--name", "锟斤拷烫烫烫")["pet"]["name"], "锟斤拷烫烫烫")
+            self.assertEqual(run("pet")["pet"]["affection"], 52)
+
+
 if __name__ == "__main__":
     unittest.main()

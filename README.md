@@ -62,6 +62,18 @@ python -m little_companion adopt --name 啾 --appearance "灰蓝色，尾羽尖�
 
 每个命令都会打印一段 JSON，其中 `while_you_were_away` 是你不在的时候发生的事。
 
+## 单文件版
+
+如果你的沙盒每次都是全新的，取一整个仓库很麻烦，可以只取根目录下的 `little_companion_onefile.py`。它一个文件就是整个游戏（规则、参数、目的地都在里面），只含 ASCII 字符，用法相同：
+
+```bash
+python little_companion_onefile.py --save pet_state.json status
+```
+
+每次的流程是：取这个文件 → 取存档 → 运行命令 → 把更新后的存档放回原处。规则文档仍然要读 `docs/PET_RULES.md`。
+
+这个文件是生成的，不要直接改。改了代码、参数或数据之后运行 `python tools/build_onefile.py` 重新生成。
+
 ## 存档
 
 存档是一个普通的 JSON 文件，默认在 `save/pet_state.json`（不会被 git 提交，每个领养者有自己的小鸟）。想放在别处，用 `--save 路径` 或环境变量 `LITTLE_COMPANION_SAVE`。备份和搬家就是复制这个文件。
