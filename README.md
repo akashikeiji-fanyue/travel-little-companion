@@ -96,6 +96,8 @@ python mcp_server.py --http --host 0.0.0.0 --port 8000
 
 想放到云服务器上让它一直在线，照着 [`docs/DEPLOY.md`](docs/DEPLOY.md) 做。
 
+可以根据自身情况开启/关闭一些工具来使用（比如说很少用到的存档的导出导入）。
+
 ## 存档
 
 存档是一个普通的 JSON 文件，默认在 `save/pet_state.json`（不会被 git 提交，每个领养者有自己的小鸟）。想放在别处，用 `--save 路径` 或环境变量 `LITTLE_COMPANION_SAVE`。备份和搬家就是复制这个文件。
