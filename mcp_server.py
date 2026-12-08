@@ -60,9 +60,13 @@ server = MCPServer(
     "little-companion",
     title="旅行小鸟",
     instructions=(
-        "一只按真实时间生活的旅行小鸟。第一次来请先调用 read_rules。"
-        "数值、时间和它去了哪都由服务决定；你负责读事实、讲故事、给它带回的东西写上字。"
-        "返回里的 while_you_were_away 是你不在时发生的事。ok 为 false 表示没有成功、没有保存。"
+        "一只按真实时间生活的旅行小鸟。它有自己的日子：吃饱了会自己出门，回来时带一件还没有字的东西。"
+        "每次来，先调用 pet_status：返回里的 while_you_were_away 是你不在时它真实经历的事，hints 会告诉你现在有什么可做。"
+        "它在家时可以 feed_pet、pet_pet；mail_awaiting_writing 不为空时，用 check_mailbox 看它带回的事实，"
+        "再用 write_travel_note 把字写上去。其余工具很少用到。"
+        "从没照顾过它的话，先调用一次 read_rules。"
+        "数值、时间和它去了哪都由服务决定，不要自己编；你负责讲故事和写信。"
+        "ok 为 false 表示没有成功、没有保存，请照实说。很久不来也没关系，它不会有事。"
     ),
 )
 
@@ -80,7 +84,7 @@ def _play(*argv: str) -> dict:
 
 @server.tool()
 def read_rules() -> str:
-    """读规则。第一次照顾小鸟之前请先读这个。"""
+    """【只需读一次】完整的规则。第一次照顾小鸟之前读；之后不必每次都读。"""
     return (ROOT / "docs" / "PET_RULES.md").read_text(encoding="utf-8")
 
 
@@ -92,13 +96,13 @@ def rules_resource() -> str:
 
 @server.tool()
 def pet_status() -> dict:
-    """看看小鸟现在怎么样，以及你不在时发生了什么。只是看，不算照顾。"""
+    """【每次来先用这个】看看小鸟现在怎么样、你不在时发生了什么、现在有什么可做。只是看，不算照顾。"""
     return _play("status")
 
 
 @server.tool()
 def adopt_pet(name: str, appearance: str = "", personality: str = "") -> dict:
-    """领养小鸟。名字、羽毛样子、性格请和你的人一起决定。personality 用逗号隔开几个关键词。"""
+    """【只在还没有小鸟时用】领养。名字、羽毛样子、性格请和你的人一起决定。personality 用逗号隔开几个关键词。领养后请读一次 read_rules。"""
     argv = ["adopt", "--name", name, "--personality", personality]
     if appearance:
         argv += ["--appearance", appearance]
@@ -107,13 +111,13 @@ def adopt_pet(name: str, appearance: str = "", personality: str = "") -> dict:
 
 @server.tool()
 def feed_pet(food: str = "") -> dict:
-    """喂小鸟（吃的喝的都算）。吃饱了它才会出门旅行。food 只用于讲故事。它不在家时喂不到。"""
+    """【日常】喂小鸟（吃的喝的都算）。吃饱了它才会出门旅行，所以喂它就是在给它攒下一趟旅行。food 只用于讲故事。它不在家时喂不到。"""
     return _play("feed", *(["--food", food] if food else []))
 
 
 @server.tool()
 def pet_pet(style: str = "gentle") -> dict:
-    """摸摸小鸟，增加亲密度（一小时内只算一次）。style: gentle / playful / hug。它不在家时摸不到。"""
+    """【日常】摸摸小鸟，增加亲密度（一小时内只算一次）。style: gentle / playful / hug。它不在家时摸不到。"""
     if style not in ("gentle", "playful", "hug"):
         style = "gentle"
     return _play("pet", "--style", style)
@@ -121,7 +125,7 @@ def pet_pet(style: str = "gentle") -> dict:
 
 @server.tool()
 def send_pet_off(trip_type: str = "random") -> dict:
-    """送小鸟出门旅行。trip_type: short（8–12 小时）/ long（24–72 小时）/ random。去哪里要等它回来才知道。"""
+    """【偶尔】送小鸟出门旅行。通常不需要：吃饱了它会自己走。trip_type: short（8–12 小时）/ long（24–72 小时）/ random。去哪里要等它回来才知道。"""
     if trip_type not in ("short", "long", "random"):
         return {"ok": False, "error": "bad_trip_type", "message": "旅行类型只能是 short、long 或 random。", "saved": False}
     return _play("send", "--type", trip_type)
@@ -129,25 +133,25 @@ def send_pet_off(trip_type: str = "random") -> dict:
 
 @server.tool()
 def check_mailbox(include_read: bool = False) -> dict:
-    """看邮箱：小鸟带回来的东西，以及那趟旅行的事实。还没有字的东西等你来写。不会凭空多出东西。"""
+    """【它回来之后用】看邮箱：小鸟带回来的东西，以及那趟旅行的事实（去了哪、天气、时刻、发生的一件事）。还没有字的东西等你来写。不会凭空多出东西。"""
     return _play("mailbox", *(["--all"] if include_read else []))
 
 
 @server.tool()
 def write_travel_note(item_id: str, title: str, content: str) -> dict:
-    """给小鸟带回的一件东西写上字（例如 item_id=mail-0001）。请根据 check_mailbox 给出的事实来写。写了就不能改。"""
+    """【它回来之后用】给小鸟带回的一件东西写上字（例如 item_id=mail-0001）。先用 check_mailbox 看事实，事实不能改，其余都是你的。写了就不能改，所以写之前可以先给你的人看看。"""
     return _play("write", "--item", item_id, "--title", title, "--content", content)
 
 
 @server.tool()
 def travel_history() -> dict:
-    """小鸟去过的所有地方。"""
+    """【偶尔】小鸟去过的所有地方。想回顾旅程时用。"""
     return _play("history")
 
 
 @server.tool()
 def export_save() -> dict:
-    """取出完整的存档，用来备份或搬家。只是读，不结算时间，也不改任何东西。"""
+    """【很少用】取出完整的存档，用来备份或搬家。只是读，不结算时间，也不改任何东西。日常照顾不需要它。"""
     try:
         with _session():
             return {"ok": True, "save": load_state(default_save_path())}
@@ -157,7 +161,7 @@ def export_save() -> dict:
 
 @server.tool()
 def import_save(save_json: str) -> dict:
-    """把一只已经领养的小鸟搬进来。save_json 是完整存档的 JSON 文本。只有这里还没有小鸟时才能用，不会覆盖已有的小鸟。"""
+    """【很少用】把一只已经领养的小鸟搬进来。save_json 是完整存档的 JSON 文本。只有这里还没有小鸟时才能用，不会覆盖已有的小鸟。日常照顾不需要它。"""
     try:
         incoming = json.loads(save_json)
     except json.JSONDecodeError as e:
