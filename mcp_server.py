@@ -76,6 +76,8 @@ def _play(*argv: str) -> dict:
         with _session():
             result = run(build_parser().parse_args(list(argv)))
         result.pop("saved_to", None)
+        if _store:
+            result["saved"] = _store.last_pushed
         result["storage"] = _store.where if _store else "local file"
         return result
     except (GameError, OSError) as e:
@@ -177,7 +179,7 @@ def import_save(save_json: str) -> dict:
             save_state(default_save_path(), incoming)
     except (GameError, OSError) as e:
         return _failed(e)
-    return {"ok": True, "message": f"{incoming['pet']['name']}搬进来了。", **_play("status")}
+    return {"ok": True, "message": f"{incoming['pet']['name']}搬进来了。", **_play("status"), "saved": True}
 
 
 def main() -> None:

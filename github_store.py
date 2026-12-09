@@ -34,6 +34,7 @@ class GitHubStore:
         self.local = Path(tempfile.mkdtemp(prefix="little-companion-")) / "pet_state.json"
         self._sha: str | None = None
         self._text: str | None = None
+        self.last_pushed = False  # 最近一次动作有没有真的写回仓库
 
     def _request(self, method: str, body: dict | None = None, url: str | None = None) -> tuple[int, dict]:
         url = url or self.url + (f"?ref={urllib.parse.quote(self.branch)}" if self.branch and method == "GET" else "")
@@ -72,6 +73,7 @@ class GitHubStore:
 
     def push(self) -> bool:
         """本机存档有变化才写回。返回是否真的写了。"""
+        self.last_pushed = False
         if not self.local.exists():
             return False
         text = self.local.read_text(encoding="utf-8")
@@ -88,6 +90,7 @@ class GitHubStore:
         if status not in (200, 201):
             raise GameError("storage_error", f"写回仓库失败（HTTP {status}），这次的动作没有保存。请检查令牌是否有写权限。")
         self._sha, self._text = data.get("content", {}).get("sha"), text
+        self.last_pushed = True
         return True
 
 

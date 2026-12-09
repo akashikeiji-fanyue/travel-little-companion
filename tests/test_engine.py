@@ -262,6 +262,54 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(cm.exception.code, "unknown_schema")
 
 
+class CommandLineTests(unittest.TestCase):
+    """从命令行入口走一遍，检查“有没有保存”说得对不对。"""
+
+    def setUp(self):
+        from little_companion.__main__ import build_parser, main, run
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.save = Path(self.dir.name) / "pet_state.json"
+        self.main = main
+        self.go = lambda when, *a: run(build_parser().parse_args(
+            ["--save", str(self.save), "--now", when, *a]), random.Random(5))
+        self.go("2026-12-07T00:00:00Z", "adopt", "--name", "啾")
+
+    def test_looking_twice_does_not_charge_time_twice(self):
+        first = self.go("2026-12-07T03:00:00Z", "status")
+        before = self.save.read_bytes()
+        second = self.go("2026-12-07T03:00:00Z", "status")
+        self.assertFalse(first["saved"] or second["saved"])
+        self.assertEqual(first["pet"], second["pet"])
+        self.assertEqual(self.save.read_bytes(), before)
+        petted = self.go("2026-12-07T03:00:00Z", "pet")
+        self.assertTrue(petted["saved"])
+        self.assertAlmostEqual(load_state(self.save)["stats"]["satiety"], 79.5, places=2)
+
+    def test_looking_saves_when_something_happened(self):
+        out = self.go("2026-12-08T06:00:00Z", "status")
+        self.assertEqual(out["while_you_were_away"][0]["type"], "departed")
+        self.assertTrue(out["saved"])
+        self.assertIsNotNone(load_state(self.save)["state"]["current_trip"])
+
+    def test_failed_action_leaves_no_trace(self):
+        self.go("2026-12-07T01:00:00Z", "send", "--type", "short")
+        before = self.save.read_bytes()
+        for action in ("feed", "pet"):
+            code = self.main(["--save", str(self.save), "--now", "2026-12-07T02:00:00Z", action])
+            self.assertEqual(code, 1)
+        self.assertEqual(self.save.read_bytes(), before)
+
+    def test_save_survives_being_carried_elsewhere(self):
+        self.go("2026-12-07T01:00:00Z", "send", "--type", "short")
+        self.go("2026-12-08T01:00:00Z", "write", "--item", "mail-0001", "--title", "信", "--content", "到了。")
+        original = load_state(self.save)
+        moved = Path(self.dir.name) / "elsewhere" / "pet_state.json"
+        save_state(moved, json.loads(self.save.read_text(encoding="utf-8")))
+        self.assertEqual(load_state(moved), original)
+        self.assertEqual(original["mailbox"][0]["trip_id"], original["travel_history"][0]["trip_id"])
+
+
 class OneFileTests(unittest.TestCase):
     ROOT = Path(__file__).resolve().parent.parent
 
