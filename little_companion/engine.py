@@ -125,6 +125,17 @@ def _complete_trip(state: dict, world: dict, rng, at: datetime) -> dict:
     kinds = list(cfg["souvenir_weights"])
     item_type = _weighted(rng, kinds, [cfg["souvenir_weights"][k] for k in kinds])
     item_id = f"mail-{len(state['mailbox']) + 1:04d}"
+    place_zh = f"{dest['country_zh']}·{dest['city_zh']}"
+    material = None  # 不是每趟都会顺手叼点什么回来
+    if rng.random() < cfg["material_chance"]:
+        material = rng.choice([m for m in world["home"]["materials"] if fits(m)])["zh"]
+        state["materials"].append({
+            "material_id": f"mat-{len(state['materials']) + 1:04d}",
+            "zh": material,
+            "trip_id": trip["trip_id"],
+            "place_zh": place_zh,
+            "used_in": None,
+        })
 
     state["travel_history"].append({
         "trip_id": trip["trip_id"],
@@ -133,12 +144,13 @@ def _complete_trip(state: dict, world: dict, rng, at: datetime) -> dict:
         "started_at": trip["started_at"],
         "ended_at": fmt_time(at),
         "destination_id": dest["destination_id"],
-        "place_zh": f"{dest['country_zh']}·{dest['city_zh']}",
+        "place_zh": place_zh,
         "place": f"{dest['city']}, {dest['country']}",
         "tags": dest["tags"],
         "first_visit": count == 1,
         "visit_count": count,
         "facts": facts,
+        "material": material,
         "mail_item_id": item_id,
     })
     state["mailbox"].append({
@@ -159,8 +171,73 @@ def _complete_trip(state: dict, world: dict, rng, at: datetime) -> dict:
     )
     state["timestamps"]["last_returned_at"] = fmt_time(at)
     return _log(state, cfg, at, "returned",
-                f"小鸟从{dest['country_zh']}·{dest['city_zh']}回来了，带回一件东西（{item_id}），上面还没有字。",
+                f"小鸟从{place_zh}回来了，带回一件东西（{item_id}），上面还没有字。"
+                + (f"还顺手叼回了{material}。" if material else ""),
                 trip_id=trip["trip_id"], item_id=item_id)
+
+
+# ---------- 在家做东西 ----------
+
+MADE_FOR_ZH = {"self": "给自己用的", "home": "给这个家的", "you": "给照顾它的人的"}
+
+
+def _maybe_start_craft(state: dict, world: dict, rng, at: datetime):
+    """攒够了材料，它就会自己开始做一样东西。亲密度只决定是为谁做的。"""
+    cfg = world["cfg"]
+    spare = [m for m in state["materials"] if not m["used_in"]]
+    if state["craft"] or len(spare) < cfg["craft_materials_needed"]:
+        return None
+    used = rng.sample(spare, cfg["craft_materials_needed"])
+    affection = state["stats"]["affection"]
+    made_for = ("you" if affection >= cfg["craft_for_you_affection"]
+                else "home" if affection >= cfg["craft_for_home_affection"] else "self")
+    craft_id = f"craft-{len(state['crafts']) + 1:04d}"
+    for m in used:
+        m["used_in"] = craft_id
+    state["craft"] = {
+        "craft_id": craft_id,
+        "kind": rng.choice(world["home"]["kinds"])["zh"],
+        "made_for": made_for,
+        "materials": [{"zh": m["zh"], "place_zh": m["place_zh"]} for m in used],
+        "started_at": fmt_time(at),
+        "hours_done": 0,
+        "hours_needed": round(rng.uniform(*cfg["craft_home_hours"]), 1),
+        "next_distraction_at": round(rng.uniform(*cfg["craft_distraction_every_hours"]), 1),
+    }
+    names = "和".join(m["zh"] for m in used)
+    return _log(state, cfg, at, "craft_started", f"小鸟把攒下的{names}摆在一起，开始做一样东西。", craft_id=craft_id)
+
+
+def _finish_craft(state: dict, world: dict, at: datetime) -> dict:
+    craft = state["craft"]
+    item_id = f"mail-{len(state['mailbox']) + 1:04d}"
+    state["crafts"].append({
+        "craft_id": craft["craft_id"],
+        "kind": craft["kind"],
+        "made_for": craft["made_for"],
+        "made_for_zh": MADE_FOR_ZH[craft["made_for"]],
+        "materials": craft["materials"],
+        "started_at": craft["started_at"],
+        "finished_at": fmt_time(at),
+        "home_hours": round(craft["hours_needed"]),
+        "mail_item_id": item_id,
+    })
+    state["mailbox"].append({
+        "item_id": item_id,
+        "type": "handmade",
+        "trip_id": None,
+        "destination_id": None,
+        "craft_id": craft["craft_id"],
+        "created_at": fmt_time(at),
+        "title": None,
+        "content": None,
+        "written": False,
+        "read": False,
+    })
+    state["craft"] = None
+    return _log(state, world["cfg"], at, "craft_finished",
+                f"小鸟做好了一样东西（{item_id}），是{MADE_FOR_ZH[craft['made_for']]}。它还没有名字。",
+                craft_id=craft["craft_id"], item_id=item_id)
 
 
 # ---------- 时间结算 ----------
@@ -192,9 +269,17 @@ def advance(state: dict, world: dict, rng, now: datetime) -> list:
             t = back
             continue
 
+        started = _maybe_start_craft(state, world, rng, t)
+        if started:
+            happened.append(started)
+        craft = state["craft"]
+
         nxt = now
         if rate > 0:
             nxt = min(nxt, _after(t, max(0.0, (stats["satiety"] - threshold) / rate)))
+        if craft:  # 手上的活只在它在家时往前走，不会倒退
+            upcoming = min(craft["hours_needed"], craft["next_distraction_at"])
+            nxt = min(nxt, _after(t, max(0.0, upcoming - craft["hours_done"])))
         wander = parse_time(st["wanderlust_at"]) if st["wanderlust_at"] else None
         if wander:
             nxt = min(nxt, max(wander, t))
@@ -207,11 +292,21 @@ def advance(state: dict, world: dict, rng, now: datetime) -> list:
             st["care_clock_hours"] = round(before + h, 4)
             lonely = max(0.0, st["care_clock_hours"] - grace) - max(0.0, before - grace)
             stats["affection"] = _clamp(stats["affection"] - lonely / 24 * cfg["affection_decay_per_24h_after_grace"])
+            if craft:
+                craft["hours_done"] = round(craft["hours_done"] + h, 4)
         t = nxt
 
         if stats["satiety"] <= threshold + EPS:
             stats["satiety"] = _clamp(cfg["self_forage_restore_to"])
             happened.append(_log(state, cfg, t, "self_forage", "小鸟自己出去找了点吃的，喝了水，歇了一会儿。"))
+            continue
+        if craft and craft["hours_done"] >= craft["hours_needed"] - 1e-3:
+            happened.append(_finish_craft(state, world, t))
+            continue
+        if craft and craft["hours_done"] >= craft["next_distraction_at"] - 1e-3:
+            # 分心只是被记下来的小事，不拖慢进度。
+            happened.append(_log(state, cfg, t, "distracted", rng.choice(world["home"]["distractions"])["zh"] + "。"))
+            craft["next_distraction_at"] = round(craft["hours_done"] + rng.uniform(*cfg["craft_distraction_every_hours"]), 1)
             continue
         if wander and wander <= t:
             if stats["satiety"] >= _trip_need(cfg, "short"):
@@ -223,7 +318,8 @@ def advance(state: dict, world: dict, rng, now: datetime) -> list:
                 st["wants_to_travel"] = True
                 happened.append(_log(state, cfg, t, "wants_to_travel", "小鸟望着海那边，想出门，但肚子不够饱，就先留在家里了。"))
             continue
-        break
+        if t >= now:
+            break
 
     ts["last_simulated_at"] = fmt_time(now)
     return happened
@@ -313,7 +409,10 @@ def mailbox(state: dict, unread_only: bool) -> list:
         entry = dict(item)
         trip = _trip_of(state, item["trip_id"])
         if trip:
-            entry["trip"] = {k: trip[k] for k in ("place_zh", "place", "tags", "trip_type", "started_at", "ended_at", "first_visit", "visit_count", "facts")}
+            entry["trip"] = {k: trip.get(k) for k in ("place_zh", "place", "tags", "trip_type", "started_at", "ended_at", "first_visit", "visit_count", "facts", "material")}
+        made = next((c for c in state["crafts"] if c["craft_id"] == item.get("craft_id")), None)
+        if made:
+            entry["made"] = {k: made[k] for k in ("kind", "made_for_zh", "materials", "started_at", "finished_at", "home_hours")}
         shown.append(entry)
         if item["written"]:
             item["read"] = True
@@ -372,7 +471,17 @@ def summary(state: dict, world: dict, now: datetime) -> dict:
         "mail_awaiting_writing": [m["item_id"] for m in state["mailbox"] if not m["written"]],
         "mail_unread": [m["item_id"] for m in state["mailbox"] if m["written"] and not m["read"]],
         "trips_taken": len(state["travel_history"]),
+        "materials_on_hand": [m["zh"] for m in state["materials"] if not m["used_in"]],
+        "making": None,
+        "things_made": len(state["crafts"]),
     }
+    craft = state["craft"]
+    if craft:
+        done = craft["hours_done"] / craft["hours_needed"]
+        progress = ("刚开始" if done < 0.15 else "做了一小半" if done < 0.4 else "做了一半"
+                    if done < 0.6 else "做了一大半" if done < 0.85 else "快做好了")
+        out["making"] = {"materials": [m["zh"] for m in craft["materials"]], "progress": progress,
+                         "note": "是什么要等它做好才知道。它不在家时这件事就先放着。"}
     hints = []
     if trip:
         left = _hours(now, parse_time(trip["return_at"]))

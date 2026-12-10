@@ -7,7 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
-SCHEMA_VERSION = "0.2.0"
+SCHEMA_VERSION = "0.3.0"
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -55,8 +55,27 @@ def new_state() -> dict:
         },
         "travel_history": [],
         "mailbox": [],
+        "materials": [],
+        "craft": None,
+        "crafts": [],
         "event_log": [],
     }
+
+
+def migrate(state) -> dict:
+    """把旧版本的存档升到当前版本。只补新字段，不动已有的东西。不认识的版本就拒绝。"""
+    version = state.get("schema_version") if isinstance(state, dict) else None
+    if version == "0.2.0":  # 0.3.0 加了材料和在家做的东西
+        state.setdefault("materials", [])
+        state.setdefault("craft", None)
+        state.setdefault("crafts", [])
+        state["schema_version"] = version = "0.3.0"
+    if version != SCHEMA_VERSION:
+        raise GameError(
+            "unknown_schema",
+            f"存档版本是 {version!r}，这个程序只认识 {SCHEMA_VERSION}。没有做任何改动，请先备份存档。",
+        )
+    return state
 
 
 def load_json(path: Path) -> dict:
@@ -74,13 +93,7 @@ def load_state(path: Path) -> dict:
             "corrupt_save",
             f"存档 {path} 不是有效的 JSON（{e}）。没有做任何改动，请先手动检查或从备份恢复。",
         )
-    version = state.get("schema_version") if isinstance(state, dict) else None
-    if version != SCHEMA_VERSION:
-        raise GameError(
-            "unknown_schema",
-            f"存档版本是 {version!r}，这个程序只认识 {SCHEMA_VERSION}。没有做任何改动，请先备份存档。",
-        )
-    return state
+    return migrate(state)
 
 
 def save_state(path: Path, state: dict) -> None:
@@ -116,4 +129,5 @@ def load_world() -> dict:
         "cfg": _read_data("config/balance.json"),
         "destinations": _read_data("data/destinations.json")["destinations"],
         "trip_events": _read_data("data/trip_events.json"),
+        "home": _read_data("data/home.json"),
     }

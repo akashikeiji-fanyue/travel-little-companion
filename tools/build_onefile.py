@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "little_companion_onefile.py"
 MODULES = ["__init__", "storage", "engine", "__main__"]
-DATA = ["config/balance.json", "data/destinations.json", "data/trip_events.json"]
+DATA = ["config/balance.json", "data/destinations.json", "data/trip_events.json", "data/home.json"]
 
 TEMPLATE = '''#!/usr/bin/env python3
 # Little Companion (travel bird) -- single-file edition. GENERATED FILE, DO NOT EDIT.

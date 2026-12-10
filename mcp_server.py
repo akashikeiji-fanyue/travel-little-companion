@@ -29,7 +29,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from little_companion.__main__ import build_parser, run
-from little_companion.storage import GameError, SCHEMA_VERSION, default_save_path, load_state, save_state
+from little_companion.storage import GameError, default_save_path, load_state, migrate, save_state
 
 import github_store
 
@@ -62,7 +62,7 @@ server = MCPServer(
     instructions=(
         "一只按真实时间生活的旅行小鸟。它有自己的日子：吃饱了会自己出门，回来时带一件还没有字的东西。"
         "每次来，先调用 pet_status：返回里的 while_you_were_away 是你不在时它真实经历的事，hints 会告诉你现在有什么可做。"
-        "它在家时可以 feed_pet、pet_pet；mail_awaiting_writing 不为空时，用 check_mailbox 看它带回的事实，"
+        "它在家时可以 feed_pet、pet_pet，它自己也会用旅途带回的材料慢慢做些小东西；mail_awaiting_writing 不为空时，用 check_mailbox 看它带回的事实，"
         "再用 write_travel_note 把字写上去。其余工具很少用到。"
         "从没照顾过它的话，先调用一次 read_rules。"
         "数值、时间和它去了哪都由服务决定，不要自己编；你负责讲故事和写信。"
@@ -135,13 +135,13 @@ def send_pet_off(trip_type: str = "random") -> dict:
 
 @server.tool()
 def check_mailbox(include_read: bool = False) -> dict:
-    """【它回来之后用】看邮箱：小鸟带回来的东西，以及那趟旅行的事实（去了哪、天气、时刻、发生的一件事）。还没有字的东西等你来写。不会凭空多出东西。"""
+    """【它回来之后用】看邮箱：小鸟从旅途带回来的东西和那趟旅行的事实（去了哪、天气、时刻、发生的一件事、顺手叼回的材料），以及它在家自己做好的东西和它的事实（哪一类、为谁做的、用了哪些材料）。还没有字的等你来写。不会凭空多出东西。"""
     return _play("mailbox", *(["--all"] if include_read else []))
 
 
 @server.tool()
 def write_travel_note(item_id: str, title: str, content: str) -> dict:
-    """【它回来之后用】给小鸟带回的一件东西写上字（例如 item_id=mail-0001）。先用 check_mailbox 看事实，事实不能改，其余都是你的。写了就不能改，所以写之前可以先给你的人看看。"""
+    """【它回来之后用】给邮箱里的一件东西写上字（例如 item_id=mail-0001）。旅途带回的，写信或日记；它自己做的（type 是 handmade），title 写你给它起的名字，content 写它长什么样。先用 check_mailbox 看事实，事实不能改，其余都是你的。写了就不能改，所以写之前可以先给你的人看看。"""
     return _play("write", "--item", item_id, "--title", title, "--content", content)
 
 
@@ -168,8 +168,10 @@ def import_save(save_json: str) -> dict:
         incoming = json.loads(save_json)
     except json.JSONDecodeError as e:
         return {"ok": False, "error": "corrupt_save", "message": f"不是有效的 JSON：{e}", "saved": False}
-    if not isinstance(incoming, dict) or incoming.get("schema_version") != SCHEMA_VERSION:
-        return {"ok": False, "error": "unknown_schema", "message": f"存档版本必须是 {SCHEMA_VERSION}。", "saved": False}
+    try:
+        incoming = migrate(incoming)
+    except GameError as e:
+        return _failed(e)
     if not (incoming.get("pet") or {}).get("adopted"):
         return {"ok": False, "error": "not_adopted", "message": "这份存档里没有已领养的小鸟。", "saved": False}
     try:

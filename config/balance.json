@@ -27,6 +27,13 @@
 
   "revisit_weight_factor": 2,
 
+  "material_chance": 0.6,
+  "craft_materials_needed": 2,
+  "craft_home_hours": [40, 70],
+  "craft_distraction_every_hours": [8, 20],
+  "craft_for_home_affection": 55,
+  "craft_for_you_affection": 80,
+
   "souvenir_weights": {
     "postcard": 45,
     "letter": 20,

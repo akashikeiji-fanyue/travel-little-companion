@@ -212,6 +212,142 @@ class TripTests(Base):
         self.assertLess(hits, fair / 3)
 
 
+class HomeTests(Base):
+    """旅途带回材料，在家用材料做东西。"""
+
+    def setUp(self):
+        super().setUp()
+        self.cfg["material_chance"] = 1  # 测试里让它每趟都带，方便数
+
+    def trip(self, start, kind="short"):
+        self.state["stats"]["satiety"] = 100
+        engine.send_off(self.state, self.world, self.rng, start, kind)
+        back = engine.parse_time(self.state["state"]["current_trip"]["return_at"])
+        self.advance(back)
+        return back
+
+    def two_trips(self):
+        back = self.trip(T0)
+        self.stay_home()
+        self.assertIsNone(self.state["craft"])  # 一样材料还不够
+        back = self.trip(back)
+        self.stay_home()
+        return back
+
+    def test_every_trip_brings_a_material_that_fits_the_place(self):
+        by_zh = {m["zh"]: m for m in self.world["home"]["materials"]}
+        t = T0
+        for i in range(30):
+            t = self.trip(t, "long" if i % 2 else "short")
+            self.state["craft"] = None
+            record = self.state["travel_history"][-1]
+            only = by_zh[record["material"]].get("only_tags")
+            self.assertTrue(not only or set(only) & set(record["tags"]), (record["place_zh"], record["material"]))
+        self.assertEqual(len(self.state["materials"]), 30)
+
+    def test_not_every_trip_brings_something(self):
+        self.cfg["material_chance"] = 0
+        self.trip(T0)
+        self.assertEqual(self.state["materials"], [])
+        self.assertIsNone(self.state["travel_history"][0]["material"])
+        self.assertNotIn("叼回", self.state["event_log"][-1]["text"])
+
+    def test_starts_making_once_it_has_two_materials(self):
+        back = self.two_trips()  # 第二趟一落地，材料够了，它就动手了
+        self.assertEqual(self.state["event_log"][-1]["type"], "craft_started")
+        craft = self.state["craft"]
+        self.assertEqual(len(craft["materials"]), 2)
+        self.assertEqual([m["used_in"] for m in self.state["materials"]], [craft["craft_id"]] * 2)
+        self.assertEqual(engine.summary(self.state, self.world, back)["making"]["progress"], "刚开始")
+
+    def test_work_only_moves_while_home_and_never_backwards(self):
+        back = self.two_trips()
+        self.advance(back + timedelta(hours=5))
+        done = self.state["craft"]["hours_done"]
+        self.assertAlmostEqual(done, 5, places=1)
+        back2 = self.trip(back + timedelta(hours=5), "long")
+        self.assertAlmostEqual(self.state["craft"]["hours_done"], done, places=3)  # 出门期间放着
+        self.stay_home()
+        self.advance(back2 + timedelta(hours=3))
+        self.assertAlmostEqual(self.state["craft"]["hours_done"], done + 3, places=1)
+
+    def test_finished_thing_lands_in_the_mailbox_unnamed(self):
+        back = self.two_trips()
+        events = self.advance(back + timedelta(hours=80))
+        kinds = [e["type"] for e in events]
+        self.assertIn("craft_finished", kinds)
+        self.assertIn("distracted", kinds)  # 分了心，但还是做完了
+        self.assertIsNone(self.state["craft"])
+        made = self.state["crafts"][0]
+        self.assertLessEqual(made["home_hours"], 70)
+        item = self.state["mailbox"][-1]
+        self.assertEqual((item["type"], item["written"], item["craft_id"]), ("handmade", False, made["craft_id"]))
+        shown = [m for m in engine.mailbox(self.state, unread_only=True) if m["type"] == "handmade"][0]
+        self.assertEqual(len(shown["made"]["materials"]), 2)
+        self.assertIn("place_zh", shown["made"]["materials"][0])
+        engine.write_note(self.state, self.world, back + timedelta(hours=80), item["item_id"], "名字", "它的样子。")
+        self.assertTrue(self.state["mailbox"][-1]["written"])
+
+    def test_affection_decides_who_it_is_for_not_whether(self):
+        for affection, expect in ((10, "self"), (60, "home"), (95, "you")):
+            self.setUp()
+            self.state["stats"]["affection"] = affection
+            back = self.two_trips()
+            self.state["stats"]["affection"] = affection
+            self.advance(back + timedelta(minutes=1))
+            self.assertEqual(self.state["craft"]["made_for"], expect)
+
+    def test_things_made_stay_even_if_affection_drops(self):
+        back = self.two_trips()
+        self.advance(back + timedelta(days=400))
+        self.assertEqual(len(self.state["crafts"]), 1)
+        self.assertLess(self.state["stats"]["affection"], 50)
+
+    def test_settling_in_pieces_matches_settling_at_once(self):
+        back = self.two_trips()
+        other = json.loads(json.dumps(self.state))
+        for h in range(1, 91):
+            self.advance(back + timedelta(hours=h))
+        engine.advance(other, self.world, random.Random(1), back + timedelta(hours=90))
+        self.assertEqual(len(self.state["crafts"]), len(other["crafts"]))
+        self.assertAlmostEqual(self.state["stats"]["satiety"], other["stats"]["satiety"], places=1)
+
+
+class MigrationTests(unittest.TestCase):
+    def test_old_save_is_upgraded_without_losing_anything(self):
+        from little_companion.storage import migrate
+        old = new_state()
+        for key in ("materials", "craft", "crafts"):
+            del old[key]
+        old["schema_version"] = "0.2.0"
+        old["pet"].update(name="老朋友", adopted=True)
+        old["travel_history"] = [{"trip_id": "trip-0001", "destination_id": "CN-HRB"}]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "pet_state.json"
+            path.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+            state = load_state(path)
+        self.assertEqual(state["schema_version"], "0.3.0")
+        self.assertEqual((state["materials"], state["craft"], state["crafts"]), ([], None, []))
+        self.assertEqual(state["pet"]["name"], "老朋友")
+        self.assertEqual(len(state["travel_history"]), 1)
+        with self.assertRaises(GameError):
+            migrate({"schema_version": "0.1.0"})
+
+    def test_old_bird_keeps_living_after_upgrade(self):
+        world, rng = load_world(), random.Random(2)
+        world["cfg"]["material_chance"] = 1
+        state = new_state()
+        engine.adopt(state, world, rng, T0, "老朋友", None, [])
+        for key in ("materials", "craft", "crafts"):
+            del state[key]
+        state["schema_version"] = "0.2.0"
+        from little_companion.storage import migrate
+        state = migrate(state)
+        engine.advance(state, world, rng, later(days=30))
+        self.assertGreaterEqual(len(state["travel_history"]), 2)
+        self.assertEqual(len(state["materials"]), len(state["travel_history"]))
+
+
 class MailTests(Base):
     def come_back(self):
         engine.send_off(self.state, self.world, self.rng, T0, "short")
