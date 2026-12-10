@@ -71,7 +71,9 @@ def run(args, rng=None) -> dict:
     elif args.action == "send":
         result["event"] = engine.send_off(state, world, rng, now, args.trip_type)
     elif args.action == "mailbox":
+        read_before = [m["read"] for m in state["mailbox"]]
         result["mailbox"] = engine.mailbox(state, unread_only=not args.all)
+        nothing_newly_read = read_before == [m["read"] for m in state["mailbox"]]
     elif args.action == "write":
         content = args.content
         if args.content_file:
@@ -82,7 +84,8 @@ def run(args, rng=None) -> dict:
 
     result["pet"] = engine.summary(state, world, now)
     # 只是看了一眼、期间也什么都没发生时，不必写存档：下次从同一个时刻接着算，结果一样。
-    just_looked = args.action in ("status", "history") and not result["while_you_were_away"]
+    only_reading = args.action in ("status", "history") or (args.action == "mailbox" and nothing_newly_read)
+    just_looked = only_reading and not result["while_you_were_away"]
     result["saved"] = bool(state["pet"]["adopted"] and not just_looked)
     if result["saved"]:
         save_state(path, state)

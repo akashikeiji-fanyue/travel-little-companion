@@ -127,7 +127,7 @@ def pet_pet(style: str = "gentle") -> dict:
 
 @server.tool()
 def send_pet_off(trip_type: str = "random") -> dict:
-    """【偶尔】送小鸟出门旅行。通常不需要：吃饱了它会自己走。trip_type: short（8–12 小时）/ long（24–72 小时）/ random。去哪里要等它回来才知道。"""
+    """【偶尔】送小鸟出门旅行。通常不需要：吃饱了它会自己走。trip_type: short（8–12 小时）/ long（24–48 小时）/ random。去哪里要等它回来才知道。"""
     if trip_type not in ("short", "long", "random"):
         return {"ok": False, "error": "bad_trip_type", "message": "旅行类型只能是 short、long 或 random。", "saved": False}
     return _play("send", "--type", trip_type)

@@ -286,6 +286,23 @@ class CommandLineTests(unittest.TestCase):
         self.assertTrue(petted["saved"])
         self.assertAlmostEqual(load_state(self.save)["stats"]["satiety"], 79.5, places=2)
 
+    def test_opening_the_mailbox_saves_only_when_a_letter_is_first_read(self):
+        self.go("2026-12-07T01:00:00Z", "send", "--type", "short")
+        self.assertTrue(self.go("2026-12-08T01:00:00Z", "status")["saved"])  # 它回来了，要记下
+        before = self.save.read_bytes()
+        self.assertFalse(self.go("2026-12-08T01:00:00Z", "mailbox")["saved"])  # 没有字的东西，看了不算读
+        self.assertEqual(self.save.read_bytes(), before)
+        self.go("2026-12-08T01:00:00Z", "write", "--item", "mail-0001", "--title", "信", "--content", "到了。")
+        self.assertTrue(self.go("2026-12-08T01:00:00Z", "mailbox")["saved"])   # 第一次读到写好的信
+        self.assertFalse(self.go("2026-12-08T01:00:00Z", "mailbox", "--all")["saved"])  # 再看就不用存了
+
+    def test_long_trips_last_one_to_two_days(self):
+        lo, hi = load_world()["cfg"]["long_trip_hours"]
+        self.assertEqual((lo, hi), (24, 48))
+        self.go("2026-12-07T01:00:00Z", "feed")
+        trip = self.go("2026-12-07T01:00:00Z", "send", "--type", "long")["pet"]["trip"]
+        self.assertTrue(24 <= trip["hours_left"] <= 48)
+
     def test_looking_saves_when_something_happened(self):
         out = self.go("2026-12-08T06:00:00Z", "status")
         self.assertEqual(out["while_you_were_away"][0]["type"], "departed")

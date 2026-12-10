@@ -16,7 +16,7 @@
   "affection_decay_per_24h_after_grace": 1,
 
   "short_trip_hours": [8, 12],
-  "long_trip_hours": [24, 72],
+  "long_trip_hours": [24, 48],
   "short_trip_satiety_cost": 15,
   "long_trip_satiety_cost": 30,
   "trip_satiety_reserve": 25,
